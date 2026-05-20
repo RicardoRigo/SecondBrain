@@ -1,0 +1,11 @@
+# Pastas de dependências (Node.js/npm)
+**/node_modules/
+
+# Pastas de dependências (Python/venv)
+**/venv/
+**/__pycache__/
+**/.env
+
+# Pastas de build
+**/dist/
+**/build/
