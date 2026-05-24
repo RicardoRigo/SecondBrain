@@ -1,27 +1,36 @@
-import { useEditor, EditorContent } from '@tiptap/react'
+import { useEffect } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 
-const Editor = () => {
-    const editor = useEditor({
-        extensions: [StarterKit],
-        content: `
-            <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit...</p>
-            <p class="mt-4">Suspendisse vitae enim elit. Curabitur lobortis, augue eget ornare posuere...</p>
-        `,
-        editorProps: {
-            attributes: {
-                class: 'outline-none prose dark:prose-invert text-gray-600 dark:text-gray-400 leading-relaxed',
-            },
-        },
-    })
+const Editor = ({ content, onChange }) => {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content,
+    editorProps: {
+      attributes: {
+        class:
+          'min-h-[420px] outline-none text-gray-700 dark:text-gray-200 leading-relaxed',
+      },
+    },
+    onUpdate({ editor: activeEditor }) {
+      onChange(activeEditor.getHTML())
+    },
+  })
 
-    return (
-        <EditorContent className="max-w-3xl text-gray-600 dark:text-gray-300" 
-        editor={editor}
-        />
-    );
-};
+  useEffect(() => {
+    if (!editor || editor.getHTML() === content) {
+      return
+    }
 
-export default Editor;
+    editor.commands.setContent(content || '')
+  }, [content, editor])
 
+  return (
+    <EditorContent
+      className="max-w-4xl text-gray-700 dark:text-gray-200"
+      editor={editor}
+    />
+  )
+}
 
+export default Editor
