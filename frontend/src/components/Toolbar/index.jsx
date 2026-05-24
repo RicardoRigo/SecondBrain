@@ -1,21 +1,38 @@
-import { Home, Folder, Settings, Search } from 'lucide-react' // Exemplo de biblioteca de ícones
+import { Folder, Home, Search, Settings } from 'lucide-react'
 
 const Toolbar = () => {
-    return (
-        < aside class="w-16 flex flex-col items-center bg-white dark:bg-slate-800 py-4 shadow-lg outline outline-black/5 dark:outline-white/10 rounded-xl gap-6" >
-        <div class="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-slate-700 rounded-lg cursor-pointer">
-          <Home size={24} />
-        </div>
-        <div class="p-2 text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg cursor-pointer">
-          <Folder size={24} />
-        </div>
-        <div class="p-2 text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg cursor-pointer">
-          <Search size={24} />
-        </div>
-        <div class="mt-auto p-2 text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg cursor-pointer">
-          <Settings size={24} />
-        </div>
-      </aside >
-  )}
+  return (
+    <aside className="flex w-14 shrink-0 flex-col items-center gap-4 rounded-lg bg-white py-4 shadow-sm outline outline-black/10 dark:bg-zinc-900 dark:outline-white/10">
+      <button
+        className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+        title="Inicio"
+        type="button"
+      >
+        <Home size={20} />
+      </button>
+      <button
+        className="inline-flex h-10 w-10 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        title="Pastas"
+        type="button"
+      >
+        <Folder size={20} />
+      </button>
+      <button
+        className="inline-flex h-10 w-10 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        title="Buscar"
+        type="button"
+      >
+        <Search size={20} />
+      </button>
+      <button
+        className="mt-auto inline-flex h-10 w-10 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        title="Configuracoes"
+        type="button"
+      >
+        <Settings size={20} />
+      </button>
+    </aside>
+  )
+}
 
 export default Toolbar
