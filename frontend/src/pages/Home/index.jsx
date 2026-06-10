@@ -18,10 +18,22 @@ import {
   excluirLinhaPlanilha,
   excluirPasta,
   excluirPlanilha,
+  exportarPlanilha,
+  importarPlanilha,
   listarAnotacoes,
   listarPastas,
   listarPlanilhas,
 } from '../../services/api'
+
+function getCsvDownloadName(descricao) {
+  const name = (descricao || 'planilha')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+
+  return `${name || 'planilha'}.csv`
+}
 
 function Home({ locked = false, onLogout, usuario }) {
   const [notes, setNotes] = useState([])
@@ -39,6 +51,7 @@ function Home({ locked = false, onLogout, usuario }) {
   const [dirtySpreadsheetId, setDirtySpreadsheetId] = useState(null)
   const latestNoteRef = useRef(null)
   const latestSpreadsheetRef = useRef(null)
+  const importInputRef = useRef(null)
   const [theme, setTheme] = useState(() => {
     const storedTheme = localStorage.getItem('second-brain-theme')
 
@@ -363,6 +376,71 @@ function Home({ locked = false, onLogout, usuario }) {
     }
   }
 
+  function handleOpenImportSpreadsheet() {
+    if (locked) {
+      return
+    }
+
+    importInputRef.current?.click()
+  }
+
+  async function handleImportSpreadsheet(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+
+    if (!file) {
+      return
+    }
+
+    try {
+      await flushDrafts()
+      setIsSaving(true)
+      setError('')
+
+      const spreadsheet = await importarPlanilha(file, {
+        id_pasta: selectedFolderId,
+      })
+
+      setSpreadsheets((currentSpreadsheets) => [
+        spreadsheet,
+        ...currentSpreadsheets,
+      ])
+      setSelectedItem({ type: 'planilha', id: spreadsheet.id })
+      setSelectedFolderId(spreadsheet.id_pasta || null)
+      setSelectedSpreadsheet(spreadsheet)
+      setSelectedNote(null)
+      setDirtySpreadsheetId(null)
+    } catch (requestError) {
+      handleRequestError(requestError)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function handleExportSpreadsheet() {
+    if (!selectedSpreadsheet) {
+      return
+    }
+
+    try {
+      await flushDrafts()
+      setError('')
+
+      const blob = await exportarPlanilha(selectedSpreadsheet.id)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+
+      link.href = url
+      link.download = getCsvDownloadName(selectedSpreadsheet.descricao)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (requestError) {
+      handleRequestError(requestError)
+    }
+  }
+
   async function handleCreateFolder() {
     const descricao = window.prompt('Nome da pasta')
 
@@ -581,6 +659,32 @@ function Home({ locked = false, onLogout, usuario }) {
     }
   }
 
+  async function handleChangeColumnType(column, type) {
+    if (!selectedSpreadsheet || type === column.tipo) {
+      return
+    }
+
+    try {
+      const updatedColumn = await atualizarColunaPlanilha(
+        selectedSpreadsheet.id,
+        column.id,
+        {
+          titulo: column.titulo,
+          tipo: type,
+        },
+      )
+
+      updateSelectedSpreadsheetLocal({
+        colunas: selectedSpreadsheet.colunas.map((currentColumn) =>
+          currentColumn.id === updatedColumn.id ? updatedColumn : currentColumn,
+        ),
+      })
+      setDirtySpreadsheetId(null)
+    } catch (requestError) {
+      handleRequestError(requestError)
+    }
+  }
+
   async function handleDeleteColumn(column) {
     if (!selectedSpreadsheet) {
       return
@@ -674,6 +778,13 @@ function Home({ locked = false, onLogout, usuario }) {
 
   return (
     <div className="flex h-screen gap-4 bg-stone-100 p-4 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+      <input
+        accept=".csv,text/csv"
+        className="hidden"
+        onChange={handleImportSpreadsheet}
+        ref={importInputRef}
+        type="file"
+      />
       <Sidebar
         folders={folders}
         isLoading={isLoading}
@@ -779,8 +890,11 @@ function Home({ locked = false, onLogout, usuario }) {
               isSaving={isSaving}
               onAddColumn={handleAddColumn}
               onAddRow={handleAddRow}
+              onChangeColumnType={handleChangeColumnType}
               onDeleteColumn={handleDeleteColumn}
               onDeleteRow={handleDeleteRow}
+              onExport={handleExportSpreadsheet}
+              onImportClick={handleOpenImportSpreadsheet}
               onRenameColumn={handleRenameColumn}
               onUpdateRow={handleUpdateRow}
               planilha={selectedSpreadsheet}
@@ -806,6 +920,13 @@ function Home({ locked = false, onLogout, usuario }) {
                   type="button"
                 >
                   Criar planilha
+                </button>
+                <button
+                  className="inline-flex h-10 items-center rounded-md border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  onClick={handleOpenImportSpreadsheet}
+                  type="button"
+                >
+                  Importar CSV
                 </button>
               </div>
             </div>
