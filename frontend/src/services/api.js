@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api'
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 const TOKEN_KEY = 'second-brain-auth-token'
 const USER_KEY = 'second-brain-user'
 
@@ -24,11 +24,12 @@ export function logout() {
 
 async function apiRequest(path, options = {}) {
   const token = getAuthToken()
+  const isFormData = options.body instanceof FormData
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
@@ -38,15 +39,57 @@ async function apiRequest(path, options = {}) {
     return null
   }
 
-  const data = await response.json()
+  const responseText = await response.text()
+  let data = null
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText)
+    } catch {
+      data = { error: responseText }
+    }
+  }
 
   if (!response.ok) {
-    const error = new Error(data.error || 'Erro ao comunicar com a API.')
+    const error = new Error(data?.error || 'Erro ao comunicar com a API.')
     error.status = response.status
     throw error
   }
 
+  if (!data) {
+    throw new Error('A API retornou uma resposta vazia.')
+  }
+
   return data
+}
+
+async function apiFileRequest(path, options = {}) {
+  const token = getAuthToken()
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  })
+
+  if (!response.ok) {
+    let message = 'Erro ao comunicar com a API.'
+
+    try {
+      const data = await response.json()
+      message = data.error || message
+    } catch {
+      // Download responses may not include JSON error details.
+    }
+
+    const error = new Error(message)
+    error.status = response.status
+    throw error
+  }
+
+  return response.blob()
 }
 
 export function criarUsuario({ nome, usuario, senha }) {
@@ -150,6 +193,24 @@ export function excluirPlanilha(id) {
   return apiRequest(`/planilhas/${id}`, {
     method: 'DELETE',
   })
+}
+
+export function importarPlanilha(file, { id_pasta } = {}) {
+  const formData = new FormData()
+  formData.append('arquivo', file)
+
+  if (id_pasta) {
+    formData.append('id_pasta', id_pasta)
+  }
+
+  return apiRequest('/planilhas/importar', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+export function exportarPlanilha(id) {
+  return apiFileRequest(`/planilhas/${id}/exportar`)
 }
 
 export function criarColunaPlanilha(idPlanilha, coluna) {

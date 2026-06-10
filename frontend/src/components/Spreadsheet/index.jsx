@@ -1,12 +1,48 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2, Upload } from 'lucide-react'
+
+const COLUMN_TYPES = [
+  { label: 'Texto', value: 'texto' },
+  { label: 'Numero', value: 'numero' },
+  { label: 'Data', value: 'data' },
+]
+
+const INPUT_TYPES_BY_COLUMN_TYPE = {
+  data: 'date',
+  numero: 'text',
+  texto: 'text',
+}
+
+function getColumnType(tipo) {
+  return COLUMN_TYPES.some((columnType) => columnType.value === tipo)
+    ? tipo
+    : 'texto'
+}
+
+function sanitizeNumberValue(value) {
+  const rawValue = String(value ?? '')
+  const decimalValue = rawValue.includes(',')
+    ? rawValue.replace(/\./g, '')
+    : rawValue.replace(/\./g, ',')
+  const isNegative = decimalValue.trimStart().startsWith('-')
+  const sanitizedValue = decimalValue.replace(/[^0-9,]/g, '')
+  const [integerPart, ...decimalParts] = sanitizedValue.split(',')
+  const decimalPart = decimalParts.join('')
+
+  return `${isNegative ? '-' : ''}${integerPart}${
+    decimalParts.length > 0 ? `,${decimalPart}` : ''
+  }`
+}
 
 const Spreadsheet = ({
   isSaving,
   onAddColumn,
   onAddRow,
+  onChangeColumnType,
   onDeleteColumn,
   onDeleteRow,
+  onExport,
+  onImportClick,
   onRenameColumn,
   onUpdateRow,
   planilha,
@@ -42,7 +78,11 @@ const Spreadsheet = ({
     return () => window.clearTimeout(timeoutId)
   }, [dirtyRowId, onUpdateRow, rows])
 
-  function updateCell(rowId, columnId, value) {
+  function updateCell(rowId, column, value) {
+    const columnType = getColumnType(column.tipo)
+    const nextValue =
+      columnType === 'numero' ? sanitizeNumberValue(value) : value
+
     setRows((currentRows) =>
       currentRows.map((row) =>
         row.id === rowId
@@ -50,7 +90,7 @@ const Spreadsheet = ({
               ...row,
               dados: {
                 ...row.dados,
-                [String(columnId)]: value,
+                [String(column.id)]: nextValue,
               },
             }
           : row,
@@ -86,6 +126,24 @@ const Spreadsheet = ({
           <Plus size={16} />
           Coluna
         </button>
+        <button
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          disabled={isSaving}
+          onClick={onImportClick}
+          type="button"
+        >
+          <Upload size={16} />
+          Importar CSV
+        </button>
+        <button
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          disabled={isSaving}
+          onClick={onExport}
+          type="button"
+        >
+          <Download size={16} />
+          Exportar CSV
+        </button>
         {isSaving && (
           <span className="text-sm text-zinc-500 dark:text-zinc-400">
             Salvando...
@@ -105,16 +163,36 @@ const Spreadsheet = ({
                   className="min-w-40 border-b border-r border-zinc-200 px-2 py-2 text-left dark:border-zinc-800"
                   key={coluna.id}
                 >
-                  <div className="flex items-center gap-2">
-                    <input
-                      className="min-w-0 flex-1 bg-transparent font-medium text-zinc-800 outline-none dark:text-zinc-100"
-                      defaultValue={coluna.titulo}
-                      onBlur={(event) => {
-                        if (event.target.value !== coluna.titulo) {
-                          onRenameColumn(coluna, event.target.value)
+                  <div className="flex items-start gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <input
+                        className="min-w-0 flex-1 bg-transparent font-medium text-zinc-800 outline-none dark:text-zinc-100"
+                        defaultValue={coluna.titulo}
+                        onBlur={(event) => {
+                          if (event.target.value !== coluna.titulo) {
+                            onRenameColumn(coluna, event.target.value)
+                          }
+                        }}
+                      />
+                      <select
+                        aria-label={`Tipo da coluna ${coluna.titulo}`}
+                        className="h-8 w-full rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-600 outline-none transition focus:border-blue-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                        onChange={(event) =>
+                          onChangeColumnType(coluna, event.target.value)
                         }
-                      }}
-                    />
+                        title="Tipo de dados da coluna"
+                        value={getColumnType(coluna.tipo)}
+                      >
+                        {COLUMN_TYPES.map((columnType) => (
+                          <option
+                            key={columnType.value}
+                            value={columnType.value}
+                          >
+                            {columnType.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       className="rounded p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                       onClick={() => onDeleteColumn(coluna)}
@@ -144,12 +222,28 @@ const Spreadsheet = ({
                     key={coluna.id}
                   >
                     <input
+                      inputMode={
+                        getColumnType(coluna.tipo) === 'numero'
+                          ? 'decimal'
+                          : undefined
+                      }
                       className="h-10 w-full bg-transparent px-2 text-zinc-800 outline-none focus:bg-blue-50 dark:text-zinc-100 dark:focus:bg-blue-950/30"
                       onChange={(event) =>
-                        updateCell(row.id, coluna.id, event.target.value)
+                        updateCell(row.id, coluna, event.target.value)
                       }
-                      type={coluna.tipo === 'numero' ? 'number' : coluna.tipo}
-                      value={row.dados?.[String(coluna.id)] || ''}
+                      pattern={
+                        getColumnType(coluna.tipo) === 'numero'
+                          ? '-?[0-9]*,?[0-9]*'
+                          : undefined
+                      }
+                      type={
+                        INPUT_TYPES_BY_COLUMN_TYPE[getColumnType(coluna.tipo)]
+                      }
+                      value={
+                        getColumnType(coluna.tipo) === 'numero'
+                          ? sanitizeNumberValue(row.dados?.[String(coluna.id)])
+                          : row.dados?.[String(coluna.id)] || ''
+                      }
                     />
                   </td>
                 ))}
