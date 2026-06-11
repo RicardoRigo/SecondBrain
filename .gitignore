@@ -1,0 +1,41 @@
+# Dependencias
+**/node_modules/
+.venv/
+venv/
+env/
+
+# Builds e caches do frontend
+**/.vite/
+**/dist/
+**/dist-ssr/
+
+# Python
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Ambientes locais e segredos
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs e relatorios
+*.log
+logs/
+coverage/
+htmlcov/
+
+# Banco/arquivos locais
+*.sqlite
+*.sqlite3
+*.db
+
+# Sistema operacional e IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
